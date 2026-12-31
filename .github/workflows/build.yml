@@ -1,37 +1,23 @@
 name: build
 on: [push, workflow_dispatch]
-
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-
-      - name: Build
-        shell: bash
+      - shell: pwsh
         run: |
-          set -e
-          root="."
-          if compgen -G "*.zip" > /dev/null; then
-            mkdir -p src
-            for z in *.zip; do
-              unzip -q "$z" -d src
-            done
-            root="src"
-          fi
-
-          proj=$(find "$root" -name UnionChecker.csproj | head -n 1)
-          if [ -z "$proj" ]; then
-            echo "UnionChecker.csproj not found"
-            exit 1
-          fi
-
-          dotnet build "$proj" -c Release -o out -p:SelfContained=false
-
+          $root = "."
+          if (Test-Path *.zip) {
+            Get-ChildItem *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath src -Force }
+            $root = "src"
+          }
+          $proj = Get-ChildItem $root -Recurse -Filter UnionChecker.csproj | Select-Object -First 1
+          if (-not $proj) { throw "UnionChecker.csproj not found" }
+          dotnet build $proj.FullName -c Release -o out
       - uses: actions/upload-artifact@v4
         with:
           name: UnionChecker

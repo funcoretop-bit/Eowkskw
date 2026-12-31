@@ -1,27 +1,25 @@
-name: Build AlterCraft
-on:
-  push:
-    paths: ['*.zip']
-  workflow_dispatch:
+name: build
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          fetch-depth: 0
-      - shell: bash
+          dotnet-version: 8.0.x
+      - shell: pwsh
         run: |
-          f=$(git log --diff-filter=AMR --name-only --pretty=format: -- '*.zip' | grep -m1 .)
-          7z x -y "$f" -osrc
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm install
-        working-directory: src
-      - run: npm run build
-        working-directory: src
+          $root = "."
+          if (Test-Path *.zip) {
+            Get-ChildItem *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath src -Force }
+            $root = "src"
+          }
+          $proj = Get-ChildItem $root -Recurse -Filter UnionChecker.csproj | Select-Object -First 1
+          if (-not $proj) { throw "UnionChecker.csproj not found" }
+          dotnet build $proj.FullName -c Release -o out
       - uses: actions/upload-artifact@v4
         with:
-          name: AlterCraft-windows
-          path: src/dist/*.exe
+          name: UnionChecker
+          path: out/UnionChecker.exe
+          if-no-files-found: error

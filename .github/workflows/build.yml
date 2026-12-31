@@ -1,25 +1,32 @@
-name: build
-on: [push, workflow_dispatch]
+name: Build AlterCraft
+on:
+  push:
+    paths: ['*.zip']
+  workflow_dispatch:
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - shell: bash
+        run: |
+          f=$(git log --diff-filter=AMR --name-only --pretty=format: -- '*.zip' | grep -m1 .)
+          7z x -y "$f" -osrc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - shell: pwsh
-        run: |
-          $root = "."
-          if (Test-Path *.zip) {
-            Get-ChildItem *.zip | ForEach-Object { Expand-Archive $_.FullName -DestinationPath src -Force }
-            $root = "src"
-          }
-          $proj = Get-ChildItem $root -Recurse -Filter UnionChecker.csproj | Select-Object -First 1
-          if (-not $proj) { throw "UnionChecker.csproj not found" }
-          dotnet build $proj.FullName -c Release -o out
+      - run: dotnet publish AlterCraft.Helper.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+        working-directory: src/helper
+      - run: npm install
+        working-directory: src
+      - run: npm run build
+        working-directory: src
       - uses: actions/upload-artifact@v4
         with:
-          name: UnionChecker
-          path: out/UnionChecker.exe
-          if-no-files-found: error
+          name: AlterCraft-windows
+          path: src/dist/*.exe
